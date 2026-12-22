@@ -3,6 +3,9 @@
 Run Julia code inside a LuaLaTeX document and put the results — numbers, printed output, plots, even generated LaTeX — into the PDF.
 A LaTeX counterpart of [Jlyfish](https://typst.app/universe/package/jlyfish/) for Typst.
 
+Version 0.1.0 (2026-12-22). Full documentation: `juliatex-doc.pdf`.
+Repository and bug reports: https://github.com/shimizudan/juliatex
+
 [日本語の説明はこちら](#日本語)
 
 ```latex
@@ -18,7 +21,7 @@ plot(sin, -π, π)
 
 | | |
 |---|---|
-| ![page 1](images/example-1.png) | ![page 2](images/example-2.png) |
+| ![page 1](https://raw.githubusercontent.com/shimizudan/juliatex/main/images/example-1.png) | ![page 2](https://raw.githubusercontent.com/shimizudan/juliatex/main/images/example-2.png) |
 
 ([example.tex](example.tex) → [example.pdf](example.pdf))
 
@@ -74,6 +77,7 @@ plot(f, -2.5, 2.5)
 ```
 
 `\begin{jlcode}` and `\end{jlcode}` must each be on a line of their own.
+To show a `jlcode` block verbatim (in a tutorial, say) without running it, put `\jlblocksoff` on a line before it and `\jlblockson` on a line after it.
 
 ### Options
 
@@ -139,7 +143,7 @@ Each cache key is a hash of all the code up to and including that chunk.
 ## 日本語
 
 LuaLaTeX の文書の中に Julia のコードを書き，計算結果・出力・グラフ・生成した LaTeX を PDF に差し込むパッケージです。
-Typst の [Jlyfish](https://typst.app/universe/package/jlyfish/) の LaTeX 版にあたります。
+Typst の [Jlyfish](https://typst.app/universe/package/jlyfish/) の LaTeX 版にあたります。詳しい説明（英語）は `juliatex-doc.pdf` にあります。
 
 ### 特徴
 
@@ -172,6 +176,7 @@ plot(sin, -π, π)
 - `\begin{jlcode}` と `\end{jlcode}` は，それぞれ単独の行に書きます。
 - オプションは `echo=false`（コードを出さない），`output=false`（結果を出さない），`hide`（両方とも出さない），`eval=false`（実行しない），`raw`（文字列を LaTeX として入れる），`width=...`（図の幅）です。
 - `\jlsetup{...}` で文書全体の既定値を変えられます。
+- `\begin{jlcode}` の書き方を verbatim で例示したいとき（チュートリアルなど）は，その前の行に `\jlblocksoff`，後の行に `\jlblockson` を書きます。
 - VS Code などから起動して julia が見つからない場合は，`\jlsetup{julia={/Users/xxx/.juliaup/bin/julia --startup-file=no}}` のように場所を指定します。
 
 ### キャッシュ

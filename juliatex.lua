@@ -248,7 +248,10 @@ end
 
 -- \begin{jlcode} ... \end{jlcode} を入力段階で丸ごと取り込む
 local capturing = nil
+local capture_enabled = true
+function M.set_capture(b) capture_enabled = b end
 local function input_cb(line)
+  if not capture_enabled then return nil end
   if capturing then
     local rest = line:match("^%s*\\end{jlcode}(.*)$")
     if rest then

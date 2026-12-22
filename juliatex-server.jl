@@ -116,14 +116,22 @@ function evalcode(code::AbstractString, key::AbstractString)
             continue
         end
         ensure_display()
-        val = Core.eval(Main, lnn === nothing ? e : Expr(:toplevel, lnn, e))
+        # 式ごとに最新の world で評価する（同じチャンク内の using で読み込んだメソッドも使えるように）
+        val = Base.invokelatest(Core.eval, Main, lnn === nothing ? e : Expr(:toplevel, lnn, e))
     end
     val
 end
 
 function write_result(c::Ctx, err)
     lines = String[]
+    infigs = false
     for (i, (kind, v)) in enumerate(c.items)
+        # 連続する図は1つの juliatexfigures 環境にまとめて横に並べる
+        if !c.inline && kind == :fig && !infigs
+            push!(lines, "\\begin{juliatexfigures}"); infigs = true
+        elseif !c.inline && kind != :fig && infigs
+            push!(lines, "\\end{juliatexfigures}"); infigs = false
+        end
         if c.inline
             kind == :fig   && push!(lines, "\\juliatexinlinefig{$v}")
             kind == :tex   && push!(lines, v)
@@ -142,6 +150,7 @@ function write_result(c::Ctx, err)
             end
         end
     end
+    infigs && push!(lines, "\\end{juliatexfigures}")
     if err !== nothing
         msg = sprint(showerror, err)
         if c.inline
@@ -177,7 +186,7 @@ function runchunk(outdir, key, inline, raw, replay, code)
     flushcap!(c)
     if err === nothing && val !== nothing && !ends_with_semicolon(code)
         try
-            emit!(c, val)
+            Base.invokelatest(emit!, c, val)
         catch e
             err = e
         end
