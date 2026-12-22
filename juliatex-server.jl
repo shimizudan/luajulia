@@ -1,0 +1,198 @@
+# juliatex-server.jl
+# LuaLaTeX (juliatex.lua) から起動され，標準入力で受け取ったコードを順に実行し，
+# 結果を <outdir>/<key>.tex に書き出す常駐プロセス。
+# すべてのチャンクは同じ Main モジュールで実行されるので変数は共有される。
+
+module JuliaTeXServer
+
+# Plots(GR) がウィンドウを開かないようにする
+haskey(ENV, "GKSwstype") || (ENV["GKSwstype"] = "100")
+
+mutable struct Ctx
+    outdir::String
+    key::String
+    inline::Bool
+    raw::Bool
+    replay::Bool
+    items::Vector{Tuple{Symbol,String}}   # (:text|:value|:tex|:fig, 内容)
+    nfig::Int
+    capfile::String
+    pos::Int
+end
+
+const CTX = Ref{Union{Nothing,Ctx}}(nothing)
+
+texescape(s::AbstractString) = replace(s,
+    '\\' => "\\textbackslash{}", '{' => "\\{", '}' => "\\}", '$' => "\\\$",
+    '&' => "\\&", '#' => "\\#", '^' => "\\^{}", '_' => "\\_", '%' => "\\%",
+    '~' => "\\~{}")
+
+# --- 標準出力の取り込み -------------------------------------------------------
+function flushcap!(c::Ctx)
+    flush(stdout)
+    bytes = read(c.capfile)
+    if length(bytes) > c.pos
+        push!(c.items, (:text, String(bytes[c.pos+1:end])))
+        c.pos = length(bytes)
+    end
+end
+
+# --- 値を出力項目に変換 -------------------------------------------------------
+function emit!(c::Ctx, x)
+    c.replay && return
+    if x isa AbstractString && c.raw
+        push!(c.items, (:tex, String(x)))
+    elseif !(x isa AbstractString) && showable(MIME("application/pdf"), x)
+        c.nfig += 1
+        path = "$(c.outdir)/$(c.key)-$(c.nfig).pdf"
+        open(io -> show(io, MIME("application/pdf"), x), path, "w")
+        push!(c.items, (:fig, path))
+    elseif !(x isa AbstractString) && showable(MIME("image/png"), x)
+        c.nfig += 1
+        path = "$(c.outdir)/$(c.key)-$(c.nfig).png"
+        open(io -> show(io, MIME("image/png"), x), path, "w")
+        push!(c.items, (:fig, path))
+    elseif showable(MIME("text/latex"), x)          # LaTeXStrings, Latexify など
+        push!(c.items, (:tex, sprint(show, MIME("text/latex"), x)))
+    elseif c.inline
+        push!(c.items, (:value, sprint(print, x)))
+    else
+        push!(c.items, (:value, repr(MIME("text/plain"), x; context = :limit => true)))
+    end
+end
+
+# display(p) をチャンクの中で呼んだときに図・値を取り込むディスプレイ
+struct TeXDisplay <: AbstractDisplay end
+function Base.display(::TeXDisplay, x)
+    c = CTX[]
+    c === nothing && throw(MethodError(display, (x,)))
+    flushcap!(c)
+    Base.invokelatest(emit!, c, x)
+    nothing
+end
+Base.display(d::TeXDisplay, ::MIME, x) = display(d, x)
+
+# using Plots などで別のディスプレイが積まれても常に一番上に置く
+function ensure_display()
+    ds = Base.Multimedia.displays
+    if !(ds[end] isa TeXDisplay)
+        filter!(d -> !(d isa TeXDisplay), ds)
+        pushdisplay(TeXDisplay())
+    end
+end
+
+function ends_with_semicolon(code::AbstractString)
+    lines = [rstrip(l) for l in split(code, '\n')]
+    while !isempty(lines) && (isempty(lines[end]) || startswith(lstrip(lines[end]), "#"))
+        pop!(lines)
+    end
+    !isempty(lines) && endswith(lines[end], ';')
+end
+
+function evalcode(code::AbstractString, key::AbstractString)
+    ex = Meta.parseall(code; filename = "juliatex-chunk")
+    val = nothing
+    lnn = nothing
+    for e in ex.args
+        if e isa LineNumberNode
+            lnn = e
+            continue
+        end
+        ensure_display()
+        val = Core.eval(Main, lnn === nothing ? e : Expr(:toplevel, lnn, e))
+    end
+    val
+end
+
+function write_result(c::Ctx, err)
+    lines = String[]
+    for (i, (kind, v)) in enumerate(c.items)
+        if c.inline
+            kind == :fig   && push!(lines, "\\juliatexinlinefig{$v}")
+            kind == :tex   && push!(lines, v)
+            kind in (:text, :value) && push!(lines, texescape(strip(v)))
+        else
+            if kind == :fig
+                push!(lines, "\\juliatexfig{$v}")
+            elseif kind == :tex
+                push!(lines, v)
+            else
+                s = rstrip(v, '\n')
+                isempty(s) && continue
+                path = "$(c.outdir)/$(c.key)-o$(i).txt"
+                write(path, s * "\n")
+                push!(lines, kind == :text ? "\\juliatexstdout{$path}" : "\\juliatexoutput{$path}")
+            end
+        end
+    end
+    if err !== nothing
+        msg = sprint(showerror, err)
+        if c.inline
+            push!(lines, "\\juliatexinlineerror{$(texescape(first(split(msg, '\n'))))}")
+        else
+            path = "$(c.outdir)/$(c.key)-err.txt"
+            write(path, msg * "\n")
+            push!(lines, "\\juliatexerror{$path}")
+        end
+    end
+    final = "$(c.outdir)/$(c.key).tex"
+    tmp = final * ".tmp"
+    write(tmp, join(lines, "\n") * "\n")
+    mv(tmp, final; force = true)            # 書き終わってから見えるようにする
+end
+
+function runchunk(outdir, key, inline, raw, replay, code)
+    capfile = "$(outdir)/$(key).stdout"
+    c = Ctx(outdir, key, inline, raw, replay, Tuple{Symbol,String}[], 0, capfile, 0)
+    CTX[] = c
+    err = nothing
+    val = nothing
+    open(capfile, "w") do io
+        redirect_stdout(io) do
+            try
+                val = evalcode(code, key)
+            catch e
+                err = e
+            end
+            flush(stdout)
+        end
+    end
+    flushcap!(c)
+    if err === nothing && val !== nothing && !ends_with_semicolon(code)
+        try
+            emit!(c, val)
+        catch e
+            err = e
+        end
+    end
+    CTX[] = nothing
+    rm(capfile; force = true)
+    err !== nothing && (println(stderr, "[juliatex] error in chunk $key:"); showerror(stderr, err); println(stderr))
+    replay || write_result(c, err)
+end
+
+function main()
+    outdir = ARGS[1]
+    pushdisplay(TeXDisplay())
+    println("[juliatex] server started (Julia $(VERSION))")
+    while !eof(stdin)
+        line = readline(stdin)
+        line == "###JLTEX-QUIT" && break
+        startswith(line, "###JLTEX-CHUNK ") || continue
+        _, key, kind, raw, replay = split(line)
+        buf = IOBuffer()
+        while !eof(stdin)
+            l = readline(stdin)
+            l == "###JLTEX-END" && break
+            println(buf, l)
+        end
+        code = String(take!(buf))
+        println("[juliatex] run $key ($kind$(replay == "1" ? ", replay" : ""))")
+        Base.invokelatest(runchunk, outdir, key, kind == "inline", raw == "1", replay == "1", code)
+        flush(Base.stdout)
+    end
+end
+
+end # module
+
+JuliaTeXServer.main()

@@ -1,0 +1,69 @@
+\documentclass{ltjsarticle}
+\usepackage{amsmath,amssymb}
+\usepackage{juliatex}
+% \jlsetup{julia={/Users/xxx/.juliaup/bin/julia --startup-file=no}}  % julia が PATH にない場合
+
+\title{LuaLaTeX の中で Julia を実行する}
+\date{}
+\begin{document}
+\maketitle
+
+\section{インラインで計算}
+
+1 から 100 までの和は \jl{sum(1:100)} です。
+$\sqrt{2} \fallingdotseq \jl{round(sqrt(2), digits=6)}$，
+$100! $ の桁数は \jl{length(string(factorial(big(100))))} 桁です。
+
+\section{ブロックで実行（変数は文書全体で共有）}
+
+\begin{jlcode}
+using Primes
+ps = primes(100)
+println("100 以下の素数は ", length(ps), " 個")
+ps'
+\end{jlcode}
+
+前のブロックで定義した \verb|ps| を使うと，最大の素数は \jl{maximum(ps)} です。
+
+\section{グラフ}
+
+\begin{jlcode}[hide]
+using Plots
+\end{jlcode}
+
+\begin{jlcode}[width=0.6\linewidth]
+plot(sin, -π, π, label="sin x", lw=2)
+plot!(cos, -π, π, label="cos x", lw=2)
+\end{jlcode}
+
+コードを表示せずに図だけ出すこともできます（\verb|echo=false|）。
+
+\begin{jlcode}[echo=false, width=0.5\linewidth]
+f(x) = x^3 - 3x
+plot(f, -2.5, 2.5, legend=false, framestyle=:origin, title="y = x^3 - 3x")
+\end{jlcode}
+
+\section{LaTeX を生成して差し込む（raw）}
+
+\begin{jlcode}[echo=false, raw]
+rows = ["$n & $(n^2) & $(n^3) \\\\" for n in 1:5]
+"""
+\\begin{center}
+\\begin{tabular}{c|cc}
+\$n\$ & \$n^2\$ & \$n^3\$ \\\\ \\hline
+$(join(rows, "\n"))
+\\end{tabular}
+\\end{center}
+"""
+\end{jlcode}
+
+$f(x)=x^3-3x$ について $f(2)=\jl{f(2)}$，
+$\displaystyle\int_0^1 x^2\,dx = \jl[raw]{x = 1//3; "\\frac{$(numerator(x))}{$(denominator(x))}"}$。
+
+\section{エラーの表示}
+
+\begin{jlcode}
+undefined_function(1)
+\end{jlcode}
+
+\end{document}

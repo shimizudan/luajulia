@@ -1,0 +1,53 @@
+% juliatex.sty : LuaLaTeX の中に書いた Julia のコードを実行して結果を差し込む
+%   lualatex -shell-escape でコンパイルすること
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{juliatex}[2026/12/22 v0.1 Run Julia code in LuaLaTeX]
+\RequirePackage{iftex}
+\RequireLuaTeX
+\RequirePackage{graphicx}
+\RequirePackage{xcolor}
+\RequirePackage{fancyvrb}
+
+\directlua{juliatex = require("juliatex")}
+
+% ---- 設定 --------------------------------------------------------------
+% \jlsetup{julia={/path/to/julia --startup-file=no}, width=0.6\linewidth, echo=false, ...}
+\NewDocumentCommand\jlsetup{m}{%
+  \directlua{juliatex.setup("\luaescapestring{\detokenize{#1}}")}}
+
+% ---- インライン: \jl{1+1}, \jl[raw]{"\\frac{1}{2}"} ------------------------
+\NewDocumentCommand\jl{O{} v}{%
+  \directlua{juliatex.inline("\luaescapestring{\detokenize{#1}}", "\luaescapestring{#2}")}}
+
+% ---- ブロック: \begin{jlcode}[opts] ... \end{jlcode} ---------------------
+% （\begin と \end はそれぞれ単独の行に書く。Lua が入力行を直接取り込む）
+\newcommand\juliatexblock[1]{\directlua{juliatex.block(#1)}}
+
+\AtEndDocument{\directlua{juliatex.finish()}}
+
+% ---- 見た目（\renewcommand で自由に変更可） -------------------------------
+\definecolor{juliatexpurple}{RGB}{149,88,178}
+\definecolor{juliatexgreen}{RGB}{56,152,38}
+\def\juliatexfigwidth{0.7\linewidth}
+
+\newcommand\juliatexecho[1]{%
+  \par\VerbatimInput[frame=leftline,framerule=2.5pt,rulecolor=\color{juliatexpurple},
+    fontsize=\small,xleftmargin=1em,framesep=1em,
+    label={\textcolor{juliatexpurple}{\scriptsize\sffamily julia}}]{#1}}
+\newcommand\juliatexoutput[1]{%
+  \VerbatimInput[frame=leftline,framerule=2.5pt,rulecolor=\color{juliatexgreen},
+    fontsize=\small,xleftmargin=1em,framesep=1em,formatcom=\color{black!75}]{#1}}
+\newcommand\juliatexstdout[1]{%
+  \VerbatimInput[fontsize=\small,xleftmargin=2em,formatcom=\color{black!75}]{#1}}
+\newcommand\juliatexfig[1]{%
+  \par\begin{center}\includegraphics[width=\juliatexfigwidth]{#1}\end{center}}
+\newcommand\juliatexinlinefig[1]{\includegraphics[height=1.5em]{#1}}
+\newcommand\juliatexerror[1]{%
+  \PackageWarning{juliatex}{Julia error (see PDF)}%
+  \VerbatimInput[frame=single,rulecolor=\color{red},fontsize=\small,
+    formatcom=\color{red},label={\textcolor{red}{\scriptsize Julia error}}]{#1}}
+\newcommand\juliatexinlineerror[1]{%
+  \PackageWarning{juliatex}{Julia error: #1}%
+  \textcolor{red}{\textbf{[Julia error: #1]}}}
+
+\endinput
