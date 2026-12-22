@@ -1,4 +1,21 @@
 -- juliatex.lua : LuaLaTeX から Julia を実行して結果を文書に差し込む
+--
+-- Copyright (C) 2026 Dan Shimizu
+--
+-- This work may be distributed and/or modified under the
+-- conditions of the LaTeX Project Public License, either version 1.3c
+-- of this license or (at your option) any later version.
+-- The latest version of this license is in
+--   https://www.latex-project.org/lppl.txt
+-- and version 1.3c or later is part of all distributions of LaTeX
+-- version 2008 or later.
+--
+-- This work has the LPPL maintenance status `maintained'.
+-- The Current Maintainer of this work is Dan Shimizu.
+--
+-- This work consists of the files juliatex.sty, juliatex.lua and
+-- juliatex-server.jl.
+--
 local M = {}
 
 local lfs, md5, texio, tex = lfs, md5, texio, tex

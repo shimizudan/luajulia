@@ -132,7 +132,7 @@ Each cache key is a hash of all the code up to and including that chunk.
 
 ## License
 
-MIT
+[LaTeX Project Public License (LPPL) 1.3c](https://www.latex-project.org/lppl/) or later. See [LICENSE](LICENSE).
 
 ---
 
@@ -186,3 +186,7 @@ plot(sin, -π, π)
 
 - `\jl{...}` は，`\section{...}` など他のコマンドの引数の中では使えません。
 - `-shell-escape` を付けると，文書から任意のプログラムを実行できるようになります。信頼できる文書だけをコンパイルしてください。
+
+### ライセンス
+
+[LaTeX Project Public License (LPPL) 1.3c](https://www.latex-project.org/lppl/) 以降。全文は [LICENSE](LICENSE) にあります。
