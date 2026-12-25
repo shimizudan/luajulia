@@ -1,4 +1,4 @@
-# juliatex-server.jl
+# luajulia-server.jl
 #
 # Copyright (C) 2026 Dan Shimizu
 #
@@ -13,14 +13,14 @@
 # This work has the LPPL maintenance status `maintained'.
 # The Current Maintainer of this work is Dan Shimizu.
 #
-# This work consists of the files juliatex.sty, juliatex.lua and
-# juliatex-server.jl.
+# This work consists of the files luajulia.sty, luajulia.lua,
+# luajulia-server.jl, luajulia-doc.tex, luajulia-doc.pdf and README.md.
 #
-# LuaLaTeX (juliatex.lua) から起動され，標準入力で受け取ったコードを順に実行し，
+# LuaLaTeX (luajulia.lua) から起動され，標準入力で受け取ったコードを順に実行し，
 # 結果を <outdir>/<key>.tex に書き出す常駐プロセス。
 # すべてのチャンクは同じ Main モジュールで実行されるので変数は共有される。
 
-module JuliaTeXServer
+module LuaJuliaServer
 
 # Plots(GR) がウィンドウを開かないようにする
 haskey(ENV, "GKSwstype") || (ENV["GKSwstype"] = "100")
@@ -107,7 +107,7 @@ function ends_with_semicolon(code::AbstractString)
 end
 
 function evalcode(code::AbstractString, key::AbstractString)
-    ex = Meta.parseall(code; filename = "juliatex-chunk")
+    ex = Meta.parseall(code; filename = "luajulia-chunk")
     val = nothing
     lnn = nothing
     for e in ex.args
@@ -126,19 +126,19 @@ function write_result(c::Ctx, err)
     lines = String[]
     infigs = false
     for (i, (kind, v)) in enumerate(c.items)
-        # 連続する図は1つの juliatexfigures 環境にまとめて横に並べる
+        # 連続する図は1つの luajuliafigures 環境にまとめて横に並べる
         if !c.inline && kind == :fig && !infigs
-            push!(lines, "\\begin{juliatexfigures}"); infigs = true
+            push!(lines, "\\begin{luajuliafigures}"); infigs = true
         elseif !c.inline && kind != :fig && infigs
-            push!(lines, "\\end{juliatexfigures}"); infigs = false
+            push!(lines, "\\end{luajuliafigures}"); infigs = false
         end
         if c.inline
-            kind == :fig   && push!(lines, "\\juliatexinlinefig{$v}")
+            kind == :fig   && push!(lines, "\\luajuliainlinefig{$v}")
             kind == :tex   && push!(lines, v)
             kind in (:text, :value) && push!(lines, texescape(strip(v)))
         else
             if kind == :fig
-                push!(lines, "\\juliatexfig{$v}")
+                push!(lines, "\\luajuliafig{$v}")
             elseif kind == :tex
                 push!(lines, v)
             else
@@ -146,19 +146,19 @@ function write_result(c::Ctx, err)
                 isempty(s) && continue
                 path = "$(c.outdir)/$(c.key)-o$(i).txt"
                 write(path, s * "\n")
-                push!(lines, kind == :text ? "\\juliatexstdout{$path}" : "\\juliatexoutput{$path}")
+                push!(lines, kind == :text ? "\\luajuliastdout{$path}" : "\\luajuliaoutput{$path}")
             end
         end
     end
-    infigs && push!(lines, "\\end{juliatexfigures}")
+    infigs && push!(lines, "\\end{luajuliafigures}")
     if err !== nothing
         msg = sprint(showerror, err)
         if c.inline
-            push!(lines, "\\juliatexinlineerror{$(texescape(first(split(msg, '\n'))))}")
+            push!(lines, "\\luajuliainlineerror{$(texescape(first(split(msg, '\n'))))}")
         else
             path = "$(c.outdir)/$(c.key)-err.txt"
             write(path, msg * "\n")
-            push!(lines, "\\juliatexerror{$path}")
+            push!(lines, "\\luajuliaerror{$path}")
         end
     end
     final = "$(c.outdir)/$(c.key).tex"
@@ -193,27 +193,29 @@ function runchunk(outdir, key, inline, raw, replay, code)
     end
     CTX[] = nothing
     rm(capfile; force = true)
-    err !== nothing && (println(stderr, "[juliatex] error in chunk $key:"); showerror(stderr, err); println(stderr))
+    err !== nothing && (println(stderr, "[luajulia] error in chunk $key:"); showerror(stderr, err); println(stderr))
     replay || write_result(c, err)
 end
 
 function main()
     outdir = ARGS[1]
+    # タイムアウト時に LuaLaTeX 側から強制終了できるように PID を知らせる
+    write("$(outdir)/server.pid", string(getpid()))
     pushdisplay(TeXDisplay())
-    println("[juliatex] server started (Julia $(VERSION))")
+    println("[luajulia] server started (Julia $(VERSION))")
     while !eof(stdin)
         line = readline(stdin)
-        line == "###JLTEX-QUIT" && break
-        startswith(line, "###JLTEX-CHUNK ") || continue
+        line == "###LUAJULIA-QUIT" && break
+        startswith(line, "###LUAJULIA-CHUNK ") || continue
         _, key, kind, raw, replay = split(line)
         buf = IOBuffer()
         while !eof(stdin)
             l = readline(stdin)
-            l == "###JLTEX-END" && break
+            l == "###LUAJULIA-END" && break
             println(buf, l)
         end
         code = String(take!(buf))
-        println("[juliatex] run $key ($kind$(replay == "1" ? ", replay" : ""))")
+        println("[luajulia] run $key ($kind$(replay == "1" ? ", replay" : ""))")
         Base.invokelatest(runchunk, outdir, key, kind == "inline", raw == "1", replay == "1", code)
         flush(Base.stdout)
     end
@@ -221,4 +223,4 @@ end
 
 end # module
 
-JuliaTeXServer.main()
+LuaJuliaServer.main()

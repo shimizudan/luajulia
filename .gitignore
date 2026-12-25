@@ -8,3 +8,4 @@
 juliatex-cache/
 .DS_Store
 dist/
+luajulia-cache/

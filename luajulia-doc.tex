@@ -1,0 +1,392 @@
+% luajulia-doc.tex : user manual for the luajulia package
+%
+% Copyright (C) 2026 Dan Shimizu
+%
+% This file is part of the luajulia package and may be distributed and/or
+% modified under the conditions of the LaTeX Project Public License, either
+% version 1.3c of this license or (at your option) any later version.
+%
+% Compile with:  lualatex -shell-escape luajulia-doc   (twice)
+% Requires Julia with the package Plots.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=28mm]{geometry}
+\usepackage{amsmath}
+\usepackage{array,booktabs}
+\usepackage{luajulia}
+\usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
+\hypersetup{pdftitle={The luajulia package},pdfauthor={Dan Shimizu}}
+\newcommand\pkg[1]{\textsf{#1}}
+\newcommand\cs[1]{\texttt{\textbackslash #1}}
+\newcommand\opt[1]{\texttt{#1}}
+\DefineVerbatimEnvironment{source}{Verbatim}{fontsize=\small,xleftmargin=1em}
+\setlength\emergencystretch{2em}
+
+\title{The \pkg{luajulia} package\\[1ex]\large Run Julia code in Lua\LaTeX\ documents}
+\author{Dan Shimizu\\\small\url{https://github.com/shimizudan/luajulia}}
+\date{Version 0.2.0 \quad 2026-12-25}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+\pkg{luajulia} runs Julia code written in a Lua\LaTeX\ document and typesets
+the results. Values, printed output, figures and \LaTeX\ code produced by Julia
+appear in the document as they would in a notebook. Everything happens
+in a single \texttt{lualatex} run, and unchanged results are taken from a cache.
+\end{abstract}
+
+\medskip\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{%
+\textbf{Security.} The package needs \texttt{-shell-escape}, and the Julia code
+in a document can do anything that your user account can do. Compile only
+documents whose source you trust.}}
+
+\section{Requirements and installation}
+
+You need Lua\LaTeX\ and a working Julia installation. The package loads
+\pkg{iftex}, \pkg{graphicx}, \pkg{xcolor}, \pkg{fancyvrb} and \pkg{fvextra}.
+Python is not needed. Version 0.2.0 was tested with \TeX\ Live 2026 and Julia
+1.13.5 on macOS. The package contains code for Windows, but this has not
+been tested.
+
+To install the package by hand, put \texttt{luajulia.sty},
+\texttt{luajulia.lua} and \texttt{luajulia-server.jl} together in the directory
+of your document, or in \texttt{tex/lualatex/luajulia/} in your personal
+\texttt{texmf} tree.
+
+If \texttt{julia} is not on your search path, give the full command:
+\begin{source}
+\jlsetup{julia={/path/to/julia --startup-file=no}}
+\end{source}
+This is often necessary when an editor starts Lua\LaTeX.
+
+For \texttt{latexmk}, put these lines in a file named \texttt{latexmkrc}:
+\begin{source}
+$pdf_mode = 4;
+$lualatex = 'lualatex -shell-escape %O %S';
+\end{source}
+
+\section{Quick start}
+
+Save this as \texttt{test.tex}:
+\jlblocksoff
+\begin{source}
+\documentclass{article}
+\usepackage{luajulia}
+\begin{document}
+The sum of the integers from 1 to 100 is \jl{sum(1:100)}.
+
+\begin{jlcode}
+x = [1, 4, 9]
+println("The total is ", sum(x))
+sqrt.(x)
+\end{jlcode}
+\end{document}
+\end{source}
+\jlblockson
+Then run
+\begin{source}
+lualatex -shell-escape test.tex
+\end{source}
+The result looks like this:
+
+\medskip
+The sum of the integers from 1 to 100 is \jl{sum(1:100)}.
+
+\begin{jlcode}
+x = [1, 4, 9]
+println("The total is ", sum(x))
+sqrt.(x)
+\end{jlcode}
+
+\section{Running code}
+
+\subsection{Inline code}
+
+\cs{jl}\opt{[}\textit{options}\opt{]\{}\textit{code}\opt{\}} runs the code
+and inserts the value of its last expression into the text. Special
+characters of \LaTeX\ in the value are escaped. It also works in math mode:
+\verb|$2^{10} = \jl{2^10}$| gives $2^{10} = \jl{2^10}$.
+
+The code is read verbatim, so \cs{jl} cannot be used in the argument of
+another command, such as \cs{section} or \cs{footnote}.
+
+\subsection{Code blocks}
+
+The \texttt{jlcode} environment typesets its code, runs it and typesets the
+results. Options are given in brackets after \verb|\begin{jlcode}|.
+
+\begin{itemize}
+\item \verb|\begin{jlcode}|, with any options, and \verb|\end{jlcode}| must each
+  be on a line of their own. The options must fit on that line.
+\item The environment is recognised when the input is read, even inside a
+  verbatim environment. To show it literally, as this manual
+  does, put \cs{jlblocksoff} before the example and \cs{jlblockson} after it,
+  each on its own line.
+\end{itemize}
+
+\subsection{One Julia session per document}
+
+All inline code and blocks run in order in the same Julia session. Variables,
+functions and loaded packages stay available until the end of the document. For
+example, \verb|\jl{length(x)}| still sees the vector \texttt{x} defined above and
+gives \jl{length(x)}.
+
+Code in a document must not read from standard input, because the package uses
+it to send code to Julia.
+
+\section{What is displayed}
+
+As in the Julia REPL, the value of the last expression of a block is displayed,
+unless the block ends with a semicolon or the value is \texttt{nothing}. Printed
+output, values and figures appear in the order in which they are produced.
+Calling \texttt{display(x)} shows a value in the middle of a block.
+
+The form of a value depends on what Julia can show it as. The first match in
+this list is used:
+\begin{enumerate}
+\item a string with the option \opt{raw}: inserted as \LaTeX\ code;
+\item \texttt{application/pdf}, then \texttt{image/png}: included as a figure;
+\item \texttt{text/latex}: inserted as \LaTeX\ code;
+\item anything else: shown as plain text.
+\end{enumerate}
+
+\subsection{Figures}
+
+A plot is included automatically. You do not need to save a file or write an
+\cs{includegraphics} command.
+
+\jlblocksoff
+\begin{source}
+\begin{jlcode}[width=0.55\linewidth]
+using Plots
+plot(sin, 0, 2pi, label="sin x", lw=2)
+plot!(cos, 0, 2pi, label="cos x", lw=2)
+\end{jlcode}
+\end{source}
+\jlblockson
+
+\begin{jlcode}[width=0.55\linewidth]
+using Plots
+plot(sin, 0, 2pi, label="sin x", lw=2)
+plot!(cos, 0, 2pi, label="cos x", lw=2)
+\end{jlcode}
+
+One block can produce several figures with \texttt{display}. Figures that are
+narrow enough stand side by side:
+
+\jlblocksoff
+\begin{source}
+\begin{jlcode}[echo=false, width=0.32\linewidth]
+for k in 1:3
+    display(plot(x -> sin(k*x), 0, 2pi, legend=false, title="sin($(k)x)"))
+end
+\end{jlcode}
+\end{source}
+\jlblockson
+
+\begin{jlcode}[echo=false, width=0.32\linewidth]
+for k in 1:3
+    display(plot(x -> sin(k*x), 0, 2pi, legend=false, title="sin($(k)x)"))
+end
+\end{jlcode}
+
+\subsection{Generating \LaTeX\ code}
+
+With \opt{raw}, a string is inserted as \LaTeX\ code. This block writes the rows
+of a table. In an ordinary Julia string, a backslash is written \verb|\\| and a
+dollar sign \verb|\$|.
+
+\jlblocksoff
+\begin{source}
+\begin{jlcode}[echo=false, raw]
+rows = join(["$n & $(n^2) & $(n^3) \\\\" for n in 1:4], "\n")
+"""
+\\begin{center}
+\\begin{tabular}{rrr}
+\$n\$ & \$n^2\$ & \$n^3\$ \\\\ \\hline
+$rows
+\\end{tabular}
+\\end{center}
+"""
+\end{jlcode}
+\end{source}
+\jlblockson
+
+\begin{jlcode}[echo=false, raw]
+rows = join(["$n & $(n^2) & $(n^3) \\\\" for n in 1:4], "\n")
+"""
+\\begin{center}
+\\begin{tabular}{rrr}
+\$n\$ & \$n^2\$ & \$n^3\$ \\\\ \\hline
+$rows
+\\end{tabular}
+\\end{center}
+"""
+\end{jlcode}
+
+\subsection{Errors}
+
+A Julia error is typeset where it occurs, and compilation continues with the
+next piece of code:
+
+\begin{jlcode}
+sqrt(-1)
+\end{jlcode}
+
+An error in inline code gives a short message in the text. If a block has
+\opt{output=false} or \opt{hide}, its errors do not appear in the PDF, only as a
+message in the \texttt{.log} file. The file \texttt{server.log} in the cache
+directory has the details.
+
+\section{Options}\label{sec:options}
+
+Options are written as \texttt{key=value}, separated by commas. Put a value that
+contains a comma in braces. \cs{jlsetup}\opt{\{}\textit{options}\opt{\}} sets
+defaults for the code that follows; options on a single \cs{jl} or
+\texttt{jlcode} apply only there. Unknown options, invalid values and options
+used in the wrong place cause an error message.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{78mm}@{}}
+\toprule
+Option & Default & Meaning \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{\cs{jlsetup}, \texttt{jlcode} and \cs{jl}}}\\
+\opt{raw} & \opt{false} & Insert strings as \LaTeX\ code. \\
+\opt{timeout} & \opt{600} & Time limit in seconds for one piece of code
+  (section~\ref{sec:timeout}). \\
+\opt{cache} & \opt{true} & Use a cached result if there is one. \\
+\opt{depends} & (empty) & Files read by the code, e.g.\
+  \verb|depends={a.csv, b.csv}|. If their contents change, the code runs again. \\
+\addlinespace
+\multicolumn{3}{@{}l}{\textit{\cs{jlsetup} and \texttt{jlcode}}}\\
+\opt{echo} & \opt{true} & Typeset the code. \\
+\opt{output} & \opt{true} & Typeset the results. \\
+\opt{eval} & \opt{true} & Run the code. \\
+\opt{width} & \verb|0.7\linewidth| & Width of figures. \\
+\opt{noecho} & & Short for \opt{echo=false}. Takes no value. \\
+\opt{hide} & & Short for \opt{echo=false, output=false}. The code still runs.
+  Takes no value. \\
+\addlinespace
+\multicolumn{3}{@{}l}{\textit{\cs{jlsetup} only, before the first Julia code}}\\
+\opt{julia} & \multicolumn{2}{@{}l@{}}{\hspace{\tabcolsep}Command that starts Julia;
+  default \texttt{julia --startup-file=no}.} \\
+\opt{dir} & \multicolumn{2}{@{}l@{}}{\hspace{\tabcolsep}Cache directory;
+  default \texttt{luajulia-cache}.} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{The cache}
+
+Results are stored in \texttt{luajulia-cache/}\textit{jobname}\texttt{/} in the
+current directory. You can delete this directory at any time. Results that
+a document no longer uses are removed at the end of each run.
+
+A result is used again only if all of the following are unchanged:
+\begin{itemize}
+\item the code itself and all Julia code before it in the document;
+\item the contents of the files named in \opt{depends}, here and in earlier code;
+\item the Julia command, the Julia version (found with
+  \texttt{julia --version}) and the package itself.
+\end{itemize}
+If every result is in the cache, no Julia session is started, and the
+document also compiles without \texttt{-shell-escape}. Results that contain
+errors are not cached.
+
+\paragraph{Earlier code can run again.}
+When some code has no cached result, the package starts Julia and first runs all
+earlier code again to restore the variables. From then on, all later code is run
+too. Take care with code that has side effects, such as appending to a file, and
+with random numbers: set a seed if the results have to agree.
+
+\paragraph{What is not detected.}
+The cache does not notice updated Julia packages, or changes in data files that
+are not named in \opt{depends}. In these cases delete the cache directory, or
+compile once with \verb|\jlsetup{cache=false}|.
+
+\section{Time limit}\label{sec:timeout}
+
+If a piece of code takes longer than \opt{timeout} seconds, Julia is stopped and
+an error is reported. The remaining code that is not in the cache is not run and
+is marked as such in the PDF. For the first code that runs, the limit also
+includes the time needed to start Julia and to run earlier code again. Allow
+more time where needed:
+\jlblocksoff
+\begin{source}
+\begin{jlcode}[timeout=3600]
+\end{source}
+\jlblockson
+
+\section{Changing the appearance}
+
+The following commands typeset the results. You can change them with
+\cs{renewcommand}. Each takes one argument, a file name unless stated otherwise.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Command & Typesets \\
+\midrule
+\cs{luajuliaecho} & the code of a block \\
+\cs{luajuliastdout} & printed output \\
+\cs{luajuliaoutput} & a value shown as plain text \\
+\cs{luajuliafig} & a figure from a block \\
+\cs{luajuliainlinefig} & a figure from inline code \\
+\cs{luajuliaerror} & an error in a block \\
+\cs{luajuliainlineerror} & an error in inline code (argument: the message) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Consecutive figures of a block are placed in one \texttt{luajuliafigures}
+environment, which centres them. The colours \texttt{luajuliapurple} and
+\texttt{luajuliagreen} are used for the lines beside code and values:
+\begin{source}
+\definecolor{luajuliapurple}{gray}{0.4}
+\end{source}
+
+Code and plain text use the monospaced font of the document. If Julia output
+contains characters that this font lacks, choose another one with
+\pkg{fontspec}, for example \verb|\setmonofont{DejaVu Sans Mono}|.
+
+The code is typeset without syntax highlighting.
+
+\section{How it works}
+
+\begin{enumerate}
+\item \texttt{luajulia.lua} uses the \texttt{process\_input\_buffer} callback to
+  capture \texttt{jlcode} blocks while Lua\TeX\ reads the input.
+\item The first code that has no cached result starts a Julia process, which runs
+  \texttt{luajulia-server.jl}. Code is sent to it through a pipe.
+\item Julia runs the code in the module \texttt{Main} and writes the result to a
+  small \texttt{.tex} file, together with any figures and text files.
+\item Lua\TeX\ waits for that file and inserts its contents.
+\end{enumerate}
+
+\section{Related packages}
+
+\pkg{PythonTeX} runs code in many languages, including Julia, with any \TeX\
+engine and without shell escape. It uses a separate program written in Python
+between \LaTeX\ runs. \pkg{luajulia} supports only Julia and Lua\LaTeX. In
+return, it uses Julia's own display system, so that plots and objects with a
+\LaTeX\ form are typeset without extra code, and it needs only one
+\texttt{lualatex} run. If you need other languages or engines, or cannot
+use shell escape, \pkg{PythonTeX} is the better choice. The package \pkg{runcode}
+also runs code in several languages, including Julia. For Typst, Jlyfish offers
+a similar way to use Julia.
+
+\section{Licence}
+
+Copyright \copyright\ 2026 Dan Shimizu. This work may be distributed and/or
+modified under the conditions of the
+\href{https://www.latex-project.org/lppl.txt}{\LaTeX\ Project Public License},
+version 1.3c or later. The work has the LPPL maintenance status ``maintained'';
+the current maintainer is Dan Shimizu.
+
+Please report problems at \url{https://github.com/shimizudan/luajulia/issues}.
+
+\end{document}

@@ -1,4 +1,4 @@
-% juliatex.sty : LuaLaTeX の中に書いた Julia のコードを実行して結果を差し込む
+% luajulia.sty : LuaLaTeX の中に書いた Julia のコードを実行して結果を差し込む
 %
 % Copyright (C) 2026 Dan Shimizu
 %
@@ -13,12 +13,12 @@
 % This work has the LPPL maintenance status `maintained'.
 % The Current Maintainer of this work is Dan Shimizu.
 %
-% This work consists of the files juliatex.sty, juliatex.lua and
-% juliatex-server.jl.
+% This work consists of the files luajulia.sty, luajulia.lua,
+% luajulia-server.jl, luajulia-doc.tex, luajulia-doc.pdf and README.md.
 %
 %   lualatex -shell-escape でコンパイルすること
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{juliatex}[2026/12/22 v0.1.0 Run Julia code in LuaLaTeX]
+\ProvidesPackage{luajulia}[2026/12/25 v0.2.0 Run Julia code in LuaLaTeX]
 \RequirePackage{iftex}
 \RequireLuaTeX
 \RequirePackage{graphicx}
@@ -26,51 +26,51 @@
 \RequirePackage{fancyvrb}
 \RequirePackage{fvextra}
 
-\directlua{juliatex = require("juliatex")}
+\directlua{luajulia = require("luajulia")}
 
 % ---- 設定 --------------------------------------------------------------
 % \jlsetup{julia={/path/to/julia --startup-file=no}, width=0.6\linewidth, echo=false, ...}
 \NewDocumentCommand\jlsetup{m}{%
-  \directlua{juliatex.setup("\luaescapestring{\detokenize{#1}}")}}
+  \directlua{luajulia.setup("\luaescapestring{\detokenize{#1}}")}}
 
 % ---- インライン: \jl{1+1}, \jl[raw]{"\\frac{1}{2}"} ------------------------
 \NewDocumentCommand\jl{O{} v}{%
-  \directlua{juliatex.inline("\luaescapestring{\detokenize{#1}}", "\luaescapestring{#2}")}}
+  \directlua{luajulia.inline("\luaescapestring{\detokenize{#1}}", "\luaescapestring{#2}")}}
 
 % ---- ブロック: \begin{jlcode}[opts] ... \end{jlcode} ---------------------
 % （\begin と \end はそれぞれ単独の行に書く。Lua が入力行を直接取り込む）
-\newcommand\juliatexblock[1]{\directlua{juliatex.block(#1)}}
+\newcommand\luajuliablock[1]{\directlua{luajulia.block(#1)}}
 
 % ブロックの取り込みを一時停止（マニュアル等で \begin{jlcode} を例示するとき）
-\newcommand\jlblocksoff{\directlua{juliatex.set_capture(false)}}
-\newcommand\jlblockson{\directlua{juliatex.set_capture(true)}}
+\newcommand\jlblocksoff{\directlua{luajulia.set_capture(false)}}
+\newcommand\jlblockson{\directlua{luajulia.set_capture(true)}}
 
-\AtEndDocument{\directlua{juliatex.finish()}}
+\AtEndDocument{\directlua{luajulia.finish()}}
 
 % ---- 見た目（\renewcommand で自由に変更可） -------------------------------
-\definecolor{juliatexpurple}{RGB}{149,88,178}
-\definecolor{juliatexgreen}{RGB}{56,152,38}
-\def\juliatexfigwidth{0.7\linewidth}
+\definecolor{luajuliapurple}{RGB}{149,88,178}
+\definecolor{luajuliagreen}{RGB}{56,152,38}
+\def\luajuliafigwidth{0.7\linewidth}
 
-\newcommand\juliatexecho[1]{%
-  \par\VerbatimInput[frame=leftline,framerule=2.5pt,rulecolor=\color{juliatexpurple},
+\newcommand\luajuliaecho[1]{%
+  \par\VerbatimInput[frame=leftline,framerule=2.5pt,rulecolor=\color{luajuliapurple},
     fontsize=\small,breaklines,xleftmargin=1em,framesep=1em,
-    label={\textcolor{juliatexpurple}{\scriptsize\sffamily julia}}]{#1}}
-\newcommand\juliatexoutput[1]{%
-  \VerbatimInput[frame=leftline,framerule=2.5pt,rulecolor=\color{juliatexgreen},
+    label={\textcolor{luajuliapurple}{\scriptsize\sffamily julia}}]{#1}}
+\newcommand\luajuliaoutput[1]{%
+  \VerbatimInput[frame=leftline,framerule=2.5pt,rulecolor=\color{luajuliagreen},
     fontsize=\small,breaklines,xleftmargin=1em,framesep=1em,formatcom=\color{black!75}]{#1}}
-\newcommand\juliatexstdout[1]{%
+\newcommand\luajuliastdout[1]{%
   \VerbatimInput[fontsize=\small,breaklines,xleftmargin=2em,formatcom=\color{black!75}]{#1}}
-\newenvironment{juliatexfigures}{\par\begin{center}}{\end{center}}
-\newcommand\juliatexfig[1]{%
-  \includegraphics[width=\juliatexfigwidth]{#1}\hspace{0.5em plus 1fil}\ignorespaces}
-\newcommand\juliatexinlinefig[1]{\includegraphics[height=1.5em]{#1}}
-\newcommand\juliatexerror[1]{%
-  \PackageWarning{juliatex}{Julia error (see PDF)}%
+\newenvironment{luajuliafigures}{\par\begin{center}}{\end{center}}
+\newcommand\luajuliafig[1]{%
+  \includegraphics[width=\luajuliafigwidth]{#1}\hspace{0.5em plus 1fil}\ignorespaces}
+\newcommand\luajuliainlinefig[1]{\includegraphics[height=1.5em]{#1}}
+\newcommand\luajuliaerror[1]{%
+  \PackageWarning{luajulia}{Julia error (see PDF)}%
   \VerbatimInput[frame=single,rulecolor=\color{red},fontsize=\small,breaklines,
     formatcom=\color{red},label={\textcolor{red}{\scriptsize Julia error}}]{#1}}
-\newcommand\juliatexinlineerror[1]{%
-  \PackageWarning{juliatex}{Julia error: #1}%
+\newcommand\luajuliainlineerror[1]{%
+  \PackageWarning{luajulia}{Julia error: #1}%
   \textcolor{red}{\textbf{[Julia error: #1]}}}
 
 \endinput

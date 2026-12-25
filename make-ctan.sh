@@ -1,21 +1,21 @@
 #!/bin/sh
-# Build the CTAN upload archive dist/juliatex.zip
-#   dist/juliatex.zip
-#   ├── juliatex/            (sources, documentation, README)
-#   └── juliatex.tds.zip     (TDS tree for installation in TeX distributions)
+# Build the CTAN upload archive dist/luajulia.zip
+#   dist/luajulia.zip
+#   ├── luajulia/            (sources, documentation, README)
+#   └── luajulia.tds.zip     (TDS tree for installation in TeX distributions)
 set -eu
 cd "$(dirname "$0")"
 
-PKG=juliatex
-CODE="juliatex.sty juliatex.lua juliatex-server.jl"
-DOCS="README.md LICENSE juliatex-doc.tex juliatex-doc.pdf example.tex example.pdf latexmkrc"
+PKG=luajulia
+CODE="luajulia.sty luajulia.lua luajulia-server.jl"
+DOCS="README.md LICENSE luajulia-doc.tex luajulia-doc.pdf example.tex example.pdf latexmkrc"
 
 # documentation is built from a clean cache so that all code really runs
-rm -rf juliatex-cache
-lualatex -shell-escape -interaction=nonstopmode juliatex-doc.tex >/dev/null
-lualatex -shell-escape -interaction=nonstopmode juliatex-doc.tex >/dev/null
+rm -rf luajulia-cache
+lualatex -shell-escape -interaction=nonstopmode luajulia-doc.tex >/dev/null
+lualatex -shell-escape -interaction=nonstopmode luajulia-doc.tex >/dev/null
 lualatex -shell-escape -interaction=nonstopmode example.tex >/dev/null
-if grep -q '^!' juliatex-doc.log example.log; then
+if grep -q '^!' luajulia-doc.log example.log; then
   echo "LaTeX errors; see the .log files" >&2; exit 1
 fi
 
