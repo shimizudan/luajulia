@@ -8,14 +8,14 @@ cd "$(dirname "$0")"
 
 PKG=luajulia
 CODE="luajulia.sty luajulia.lua luajulia-server.jl"
-DOCS="README.md LICENSE luajulia-doc.tex luajulia-doc.pdf example.tex example.pdf latexmkrc"
+DOCS="README.md LICENSE luajulia-doc.tex luajulia-doc.pdf luajulia-example.tex luajulia-example.pdf"
 
 # documentation is built from a clean cache so that all code really runs
 rm -rf luajulia-cache
 lualatex -shell-escape -interaction=nonstopmode luajulia-doc.tex >/dev/null
 lualatex -shell-escape -interaction=nonstopmode luajulia-doc.tex >/dev/null
-lualatex -shell-escape -interaction=nonstopmode example.tex >/dev/null
-if grep -q '^!' luajulia-doc.log example.log; then
+lualatex -shell-escape -interaction=nonstopmode luajulia-example.tex >/dev/null
+if grep -q '^!' luajulia-doc.log luajulia-example.log; then
   echo "LaTeX errors; see the .log files" >&2; exit 1
 fi
 

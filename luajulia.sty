@@ -14,11 +14,12 @@
 % The Current Maintainer of this work is Dan Shimizu.
 %
 % This work consists of the files luajulia.sty, luajulia.lua,
-% luajulia-server.jl, luajulia-doc.tex, luajulia-doc.pdf and README.md.
+% luajulia-server.jl, luajulia-doc.tex, luajulia-doc.pdf,
+% luajulia-example.tex, luajulia-example.pdf and README.md.
 %
 %   lualatex -shell-escape でコンパイルすること
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{luajulia}[2026/12/25 v0.2.0 Run Julia code in LuaLaTeX]
+\ProvidesPackage{luajulia}[2026/12/29 v0.3.0 Run Julia code in LuaLaTeX]
 \RequirePackage{iftex}
 \RequireLuaTeX
 \RequirePackage{graphicx}
@@ -29,21 +30,21 @@
 \directlua{luajulia = require("luajulia")}
 
 % ---- 設定 --------------------------------------------------------------
-% \jlsetup{julia={/path/to/julia --startup-file=no}, width=0.6\linewidth, echo=false, ...}
-\NewDocumentCommand\jlsetup{m}{%
+% \luajuliasetup{julia={/path/to/julia --startup-file=no}, width=0.6\linewidth, echo=false, ...}
+\NewDocumentCommand\luajuliasetup{m}{%
   \directlua{luajulia.setup("\luaescapestring{\detokenize{#1}}")}}
 
-% ---- インライン: \jl{1+1}, \jl[raw]{"\\frac{1}{2}"} ------------------------
-\NewDocumentCommand\jl{O{} v}{%
+% ---- インライン: \luajulia{1+1}, \luajulia[raw]{"\\frac{1}{2}"} ------------------------
+\NewDocumentCommand\luajulia{O{} v}{%
   \directlua{luajulia.inline("\luaescapestring{\detokenize{#1}}", "\luaescapestring{#2}")}}
 
-% ---- ブロック: \begin{jlcode}[opts] ... \end{jlcode} ---------------------
+% ---- ブロック: \begin{luajuliacode}[opts] ... \end{luajuliacode} ---------------------
 % （\begin と \end はそれぞれ単独の行に書く。Lua が入力行を直接取り込む）
 \newcommand\luajuliablock[1]{\directlua{luajulia.block(#1)}}
 
-% ブロックの取り込みを一時停止（マニュアル等で \begin{jlcode} を例示するとき）
-\newcommand\jlblocksoff{\directlua{luajulia.set_capture(false)}}
-\newcommand\jlblockson{\directlua{luajulia.set_capture(true)}}
+% ブロックの取り込みを一時停止（マニュアル等で \begin{luajuliacode} を例示するとき）
+\newcommand\luajuliablocksoff{\directlua{luajulia.set_capture(false)}}
+\newcommand\luajuliablockson{\directlua{luajulia.set_capture(true)}}
 
 \AtEndDocument{\directlua{luajulia.finish()}}
 

@@ -14,13 +14,14 @@
 -- The Current Maintainer of this work is Dan Shimizu.
 --
 -- This work consists of the files luajulia.sty, luajulia.lua,
--- luajulia-server.jl, luajulia-doc.tex, luajulia-doc.pdf and README.md.
+-- luajulia-server.jl, luajulia-doc.tex, luajulia-doc.pdf,
+-- luajulia-example.tex, luajulia-example.pdf and README.md.
 --
 local M = {}
 
 local lfs, md5, texio, tex = lfs, md5, texio, tex
 
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
 
 local settings = {
   julia   = "julia --startup-file=no",
@@ -35,7 +36,7 @@ local settings = {
   width   = "0.7\\linewidth",
 }
 
-local outdir      -- 例: luajulia-cache/example
+local outdir      -- 例: luajulia-cache/luajulia-example
 local chain = nil -- これまでのコード等の累積ハッシュ（状態の同一性判定用）
 local history = {}
 local blocks, nblocks = {}, 0
@@ -77,7 +78,7 @@ end
 -- オプション
 ------------------------------------------------------------------------
 -- 使えるキー。type: bool / number / string / flag（値をとらない短縮形）
--- where: setup = \jlsetup だけ, block = \jlsetup と jlcode, any = \jl でも可
+-- where: setup = \luajuliasetup だけ, block = \luajuliasetup と luajuliacode, any = \luajulia でも可
 local KEYS = {
   julia   = { type = "string", where = "setup"  },
   dir     = { type = "string", where = "setup"  },
@@ -93,7 +94,7 @@ local KEYS = {
   noecho  = { type = "flag",   where = "block"  },  -- echo=false
 }
 
-local CONTEXT_NAME = { setup = "\\jlsetup", block = "jlcode", inline = "\\jl" }
+local CONTEXT_NAME = { setup = "\\luajuliasetup", block = "luajuliacode", inline = "\\luajulia" }
 
 local function opt_error(ctx, line, msg, help)
   local where = CONTEXT_NAME[ctx] .. (line and (", line " .. line) or "")
@@ -139,8 +140,8 @@ local function parse_opts(s, ctx, line)
           { "Known options here: " .. table.concat(names, ", ") .. "." })
       elseif not allowed(spec.where, ctx) then
         opt_error(ctx, line, "option '" .. k .. "' cannot be used here",
-          { spec.where == "setup" and "Set it with \\jlsetup in the preamble."
-            or "It only applies to jlcode environments (or \\jlsetup)." })
+          { spec.where == "setup" and "Set it with \\luajuliasetup in the preamble."
+            or "It only applies to luajuliacode environments (or \\luajuliasetup)." })
       elseif spec.type == "flag" then
         if v then
           opt_error(ctx, line, "option '" .. k .. "' does not take a value")
@@ -191,7 +192,7 @@ function M.setup(s)
   for k, v in pairs(parse_opts(s, "setup", tex.inputlineno)) do
     if (k == "julia" or k == "dir") and outdir and v ~= settings[k] then
       opt_error("setup", tex.inputlineno, "option '" .. k ..
-        "' must be set before the first Julia chunk", { "Move this \\jlsetup to the preamble." })
+        "' must be set before the first Julia chunk", { "Move this \\luajuliasetup to the preamble." })
     else
       settings[k] = v
     end
@@ -437,7 +438,7 @@ function M.block(n)
   end
 end
 
--- \begin{jlcode} ... \end{jlcode} を入力段階で丸ごと取り込む
+-- \begin{luajuliacode} ... \end{luajuliacode} を入力段階で丸ごと取り込む
 local capturing = nil
 local capture_enabled = true
 function M.set_capture(b) capture_enabled = b end
@@ -452,16 +453,16 @@ end
 local function input_cb(line)
   if not capture_enabled then return nil end
   if capturing then
-    local rest = line:match("^%s*\\end{jlcode}(.*)$")
+    local rest = line:match("^%s*\\end{luajuliacode}(.*)$")
     if rest then return finish_block() .. rest end
-    -- \end{jlcode} が無いまま文書の終わりに来た
+    -- \end{luajuliacode} が無いまま文書の終わりに来た
     if line:match("^%s*\\end{document}") then
-      return finish_block("missing \\end{jlcode} (it must be on a line of its own)") .. line
+      return finish_block("missing \\end{luajuliacode} (it must be on a line of its own)") .. line
     end
     capturing.lines[#capturing.lines+1] = line
     return "%"
   end
-  local after = line:match("^%s*\\begin{jlcode}(.*)$")
+  local after = line:match("^%s*\\begin{luajuliacode}(.*)$")
   if after then
     capturing = { opts = "", lines = {}, line = tex.inputlineno }
     after = after:gsub("^%s+", "")
@@ -479,7 +480,7 @@ local function input_cb(line)
     after = after:gsub("^%s+", "")
     if after ~= "" and after:sub(1, 1) ~= "%" then
       capturing.problem = capturing.problem or
-        ("text after \\begin{jlcode} is not allowed ('" .. after ..
+        ("text after \\begin{luajuliacode} is not allowed ('" .. after ..
          "'); put the code on the following lines")
     end
     return "%"

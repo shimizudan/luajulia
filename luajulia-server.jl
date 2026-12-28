@@ -14,7 +14,8 @@
 # The Current Maintainer of this work is Dan Shimizu.
 #
 # This work consists of the files luajulia.sty, luajulia.lua,
-# luajulia-server.jl, luajulia-doc.tex, luajulia-doc.pdf and README.md.
+# luajulia-server.jl, luajulia-doc.tex, luajulia-doc.pdf,
+# luajulia-example.tex, luajulia-example.pdf and README.md.
 #
 # LuaLaTeX (luajulia.lua) から起動され，標準入力で受け取ったコードを順に実行し，
 # 結果を <outdir>/<key>.tex に書き出す常駐プロセス。

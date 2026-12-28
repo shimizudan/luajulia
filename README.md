@@ -3,8 +3,8 @@
 Run Julia code inside a LuaLaTeX document and put the results — numbers, printed output, plots, even generated LaTeX — into the PDF.
 A LaTeX counterpart of [Jlyfish](https://typst.app/universe/package/jlyfish/) for Typst.
 
-Version 0.2.0 (2026-12-25). Full documentation: `luajulia-doc.pdf`.
-Version 0.1.0 was called `juliatex`; see [Changes](#changes).
+Version 0.3.0 (2026-12-29). Full documentation: `luajulia-doc.pdf`.
+The commands were renamed in version 0.3.0; see [Changes](#changes).
 Repository and bug reports: https://github.com/shimizudan/luajulia
 
 [日本語の説明はこちら](#日本語)
@@ -12,19 +12,19 @@ Repository and bug reports: https://github.com/shimizudan/luajulia
 ```latex
 \usepackage{luajulia}
 
-The sum of 1 to 100 is \jl{sum(1:100)}.
+The sum of 1 to 100 is \luajulia{sum(1:100)}.
 
-\begin{jlcode}[width=0.6\linewidth]
+\begin{luajuliacode}[width=0.6\linewidth]
 using Plots
 plot(sin, -π, π)
-\end{jlcode}
+\end{luajuliacode}
 ```
 
 | | |
 |---|---|
 | ![page 1](https://raw.githubusercontent.com/shimizudan/luajulia/main/images/example-1.png) | ![page 2](https://raw.githubusercontent.com/shimizudan/luajulia/main/images/example-2.png) |
 
-([example.tex](example.tex) → [example.pdf](example.pdf))
+([luajulia-example.tex](luajulia-example.tex) → [luajulia-example.pdf](luajulia-example.pdf))
 
 ## Features
 
@@ -38,7 +38,7 @@ plot(sin, -π, π)
 ## Requirements
 
 - LuaLaTeX (tested with TeX Live 2026)
-- Julia (tested with 1.13.5 on macOS; the Windows code is untested), with `julia` on your `PATH` or set with `\jlsetup{julia=...}`
+- Julia (tested with 1.13.5 on macOS; the Windows code is untested), with `julia` on your `PATH` or set with `\luajuliasetup{julia=...}`
 - Compilation with `-shell-escape`
 
 ## Installation
@@ -54,9 +54,14 @@ cp luajulia.sty luajulia.lua luajulia-server.jl "$(kpsewhich -var-value TEXMFHOM
 ## Compile
 
 ```sh
-lualatex -shell-escape example.tex
-# or, with the included latexmkrc:
-latexmk example.tex
+lualatex -shell-escape luajulia-example.tex
+```
+
+To use `latexmk`, put these lines in a file named `latexmkrc` next to your document:
+
+```perl
+$pdf_mode = 4;
+$lualatex = 'lualatex -shell-escape %O %S';
 ```
 
 ## Usage
@@ -64,21 +69,21 @@ latexmk example.tex
 ### Inline
 
 ```latex
-$\sqrt{2} \approx \jl{round(sqrt(2), digits=6)}$
-$\int_0^1 x^2\,dx = \jl[raw]{"\\frac{1}{3}"}$   % raw: insert the string as LaTeX
+$\sqrt{2} \approx \luajulia{round(sqrt(2), digits=6)}$
+$\int_0^1 x^2\,dx = \luajulia[raw]{"\\frac{1}{3}"}$   % raw: insert the string as LaTeX
 ```
 
 ### Blocks
 
 ```latex
-\begin{jlcode}[echo=false, width=0.5\linewidth]
+\begin{luajuliacode}[echo=false, width=0.5\linewidth]
 f(x) = x^3 - 3x
 plot(f, -2.5, 2.5)
-\end{jlcode}
+\end{luajuliacode}
 ```
 
-`\begin{jlcode}` and `\end{jlcode}` must each be on a line of their own.
-To show a `jlcode` block verbatim (in a tutorial, say) without running it, put `\jlblocksoff` on a line before it and `\jlblockson` on a line after it.
+`\begin{luajuliacode}` and `\end{luajuliacode}` must each be on a line of their own.
+To show a `luajuliacode` block verbatim (in a tutorial, say) without running it, put `\luajuliablocksoff` on a line before it and `\luajuliablockson` on a line after it.
 
 ### Options
 
@@ -94,9 +99,9 @@ To show a `jlcode` block verbatim (in a tutorial, say) without running it, put `
 | `cache=false` | run the code even if there is a cached result |
 | `depends={a.csv, b.csv}` | files the code reads; if their contents change, the code runs again |
 
-`\jl` accepts only `raw`, `timeout`, `cache` and `depends`. Unknown options and invalid values cause an error message.
+`\luajulia` accepts only `raw`, `timeout`, `cache` and `depends`. Unknown options and invalid values cause an error message.
 
-`\jlsetup{...}` changes the defaults for the whole document. Besides the options above, it accepts the following, before the first Julia code:
+`\luajuliasetup{...}` changes the defaults for the whole document. Besides the options above, it accepts the following, before the first Julia code:
 
 - `julia={/path/to/julia --startup-file=no}`: the Julia command to run
 - `dir=<folder>`: the cache folder (default `luajulia-cache`)
@@ -129,7 +134,7 @@ Each takes one argument, a file path.
 
 ## Limitations
 
-- `\jl{...}` reads its argument verbatim, so it cannot be used inside the argument of another command (for example `\section{\jl{...}}`).
+- `\luajulia{...}` reads its argument verbatim, so it cannot be used inside the argument of another command (for example `\section{\luajulia{...}}`).
 - The code is shown without syntax highlighting.
 - Code in a document must not read from standard input.
 - With `output=false` or `hide`, errors are reported only in the log, not in the PDF.
@@ -137,7 +142,7 @@ Each takes one argument, a file path.
 
 ## How it works
 
-1. `luajulia.lua` captures `jlcode` blocks while LuaTeX reads the input lines.
+1. `luajulia.lua` captures `luajuliacode` blocks while LuaTeX reads the input lines.
 2. When a chunk is reached, it sends the code to a Julia process started with `io.popen`, running `luajulia-server.jl`.
 3. Julia runs the code in `Main` and writes the result to `<key>.tex`, together with any figure and text files.
 4. LuaTeX waits for that file and inserts its contents.
@@ -145,6 +150,20 @@ Each takes one argument, a file path.
 Each cache key is a hash of all the code up to and including that chunk, the files named in `depends`, the Julia command and version, and the package itself.
 
 ## Changes
+
+### 0.3.0 (2026-12-29)
+
+- Renamed the user commands, because PythonTeX already uses `\jl` and `jlcode` for its Julia support. There are no aliases for the old names, so existing documents must be changed:
+
+| old name | new name |
+|---|---|
+| `\jl` | `\luajulia` |
+| `jlcode` | `luajuliacode` |
+| `\jlsetup` | `\luajuliasetup` |
+| `\jlblocksoff`, `\jlblockson` | `\luajuliablocksoff`, `\luajuliablockson` |
+
+- Renamed `example.tex` to `luajulia-example.tex`.
+- `latexmkrc` is no longer part of the CTAN archive; its contents are shown under [Compile](#compile).
 
 ### 0.2.0 (2026-12-25)
 
@@ -169,7 +188,7 @@ Each cache key is a hash of all the code up to and including that chunk, the fil
 LuaLaTeX の文書の中に Julia のコードを書き，計算結果・出力・グラフ・生成した LaTeX を PDF に差し込むパッケージです。
 Typst の [Jlyfish](https://typst.app/universe/package/jlyfish/) の LaTeX 版にあたります。詳しい説明（英語）は `luajulia-doc.pdf` にあります。
 
-v0.2.0 で名前を `juliatex` から `luajulia` に変えました。以前の文書では `\usepackage{juliatex}` を `\usepackage{luajulia}` に書き換えてください。`\jl`，`jlcode`，`\jlsetup` の名前は変わりません。
+v0.3.0 でコマンド名を変えました（PythonTeX との衝突を避けるため）。以前の文書では `\jl` を `\luajulia`，`jlcode` を `luajuliacode`，`\jlsetup` を `\luajuliasetup` に書き換えてください。旧名は使えません。
 
 ### 特徴
 
@@ -191,19 +210,19 @@ v0.2.0 で名前を `juliatex` から `luajulia` に変えました。以前の�
 ```latex
 \usepackage{luajulia}
 
-1 から 100 までの和は \jl{sum(1:100)} です。
+1 から 100 までの和は \luajulia{sum(1:100)} です。
 
-\begin{jlcode}[width=0.6\linewidth]
+\begin{luajuliacode}[width=0.6\linewidth]
 using Plots
 plot(sin, -π, π)
-\end{jlcode}
+\end{luajuliacode}
 ```
 
-- `\begin{jlcode}` と `\end{jlcode}` は，それぞれ単独の行に書きます。
+- `\begin{luajuliacode}` と `\end{luajuliacode}` は，それぞれ単独の行に書きます。
 - オプションは `echo=false`（コードを出さない），`output=false`（結果を出さない），`hide`（両方とも出さない），`eval=false`（実行しない），`raw`（文字列を LaTeX として入れる），`width=...`（図の幅），`timeout=秒数`（1チャンクの制限時間，既定は600秒），`cache=false`（毎回実行する），`depends={a.csv}`（コードが読むファイル。内容が変わると再実行する）です。
-- `\jlsetup{...}` で文書全体の既定値を変えられます。
-- `\begin{jlcode}` の書き方を verbatim で例示したいとき（チュートリアルなど）は，その前の行に `\jlblocksoff`，後の行に `\jlblockson` を書きます。
-- VS Code などから起動して julia が見つからない場合は，`\jlsetup{julia={/Users/xxx/.juliaup/bin/julia --startup-file=no}}` のように場所を指定します。
+- `\luajuliasetup{...}` で文書全体の既定値を変えられます。
+- `\begin{luajuliacode}` の書き方を verbatim で例示したいとき（チュートリアルなど）は，その前の行に `\luajuliablocksoff`，後の行に `\luajuliablockson` を書きます。
+- VS Code などから起動して julia が見つからない場合は，`\luajuliasetup{julia={/Users/xxx/.juliaup/bin/julia --startup-file=no}}` のように場所を指定します。
 
 ### キャッシュ
 
@@ -217,7 +236,7 @@ plot(sin, -π, π)
 
 ### 注意
 
-- `\jl{...}` は，`\section{...}` など他のコマンドの引数の中では使えません。
+- `\luajulia{...}` は，`\section{...}` など他のコマンドの引数の中では使えません。
 - `-shell-escape` を付けると，文書から任意のプログラムを実行できるようになります。信頼できる文書だけをコンパイルしてください。
 
 ### ライセンス
