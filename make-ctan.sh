@@ -1,8 +1,8 @@
 #!/bin/sh
 # Build the CTAN upload archive dist/luajulia.zip
 #   dist/luajulia.zip
-#   ├── luajulia/            (sources, documentation, README)
-#   └── luajulia.tds.zip     (TDS tree for installation in TeX distributions)
+#   └── luajulia/            (sources, documentation, README)
+# No TDS archive: CTAN does not need one unless a distribution asks for it.
 set -eu
 cd "$(dirname "$0")"
 
@@ -19,16 +19,12 @@ if grep -q '^!' luajulia-doc.log luajulia-example.log; then
   echo "LaTeX errors; see the .log files" >&2; exit 1
 fi
 
-rm -rf dist && mkdir -p dist/stage/$PKG dist/tds/tex/lualatex/$PKG dist/tds/doc/lualatex/$PKG
+rm -rf dist && mkdir -p dist/stage/$PKG
 cp $CODE $DOCS dist/stage/$PKG/
-cp $CODE dist/tds/tex/lualatex/$PKG/
-cp $DOCS dist/tds/doc/lualatex/$PKG/
-chmod 644 dist/stage/$PKG/* dist/tds/tex/lualatex/$PKG/* dist/tds/doc/lualatex/$PKG/*
+chmod 644 dist/stage/$PKG/*
 
 export COPYFILE_DISABLE=1   # no macOS ._ files
-(cd dist/tds && zip -q -r -X ../stage/$PKG.tds.zip tex doc)
-(cd dist/stage && zip -q -r -X ../$PKG.zip $PKG $PKG.tds.zip)
-rm -rf dist/tds
+(cd dist/stage && zip -q -r -X ../$PKG.zip $PKG)
 
 echo "built dist/$PKG.zip"
 unzip -l dist/$PKG.zip
