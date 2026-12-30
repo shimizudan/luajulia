@@ -3,7 +3,7 @@
 Run Julia code inside a LuaLaTeX document and put the results — numbers, printed output, plots, even generated LaTeX — into the PDF.
 A LaTeX counterpart of [Jlyfish](https://typst.app/universe/package/jlyfish/) for Typst.
 
-Version 0.3.0 (2026-12-29). Full documentation: `luajulia-doc.pdf`.
+Version 0.3.1 (2026-12-30). Full documentation: `luajulia-doc.pdf`.
 The commands were renamed in version 0.3.0; see [Changes](#changes).
 Repository and bug reports: https://github.com/shimizudan/luajulia
 
@@ -38,7 +38,7 @@ plot(sin, -π, π)
 ## Requirements
 
 - LuaLaTeX (tested with TeX Live 2026)
-- Julia (tested with 1.13.5 on macOS; the Windows code is untested), with `julia` on your `PATH` or set with `\luajuliasetup{julia=...}`
+- Julia (tested with 1.13.6 on macOS; the Windows code is untested), with `julia` on your `PATH` or set with `\luajuliasetup{julia=...}`
 - Compilation with `-shell-escape`
 
 ## Installation
@@ -150,6 +150,12 @@ Each takes one argument, a file path.
 Each cache key is a hash of all the code up to and including that chunk, the files named in `depends`, the Julia command and version, and the package itself.
 
 ## Changes
+
+### 0.3.1 (2026-12-30)
+
+- Fixed: with LuaTeX-ja, a code line ending in a Japanese character got an extra character (U+FFFFF) at its end. The line was joined to the next one in the PDF, and the character was also passed to Julia, where it could change strings or cause errors.
+- Fixed: loading the package made LuaTeX-ja add a space at every line break after a Japanese character in the document text. Existing Japanese documents may get slightly different line breaks.
+- Fixed: loading LuaTeX-ja after `luajulia` stopped the compilation with an error.
 
 ### 0.3.0 (2026-12-29)
 

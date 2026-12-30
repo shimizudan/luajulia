@@ -21,7 +21,7 @@ local M = {}
 
 local lfs, md5, texio, tex = lfs, md5, texio, tex
 
-local VERSION = "0.3.0"
+local VERSION = "0.3.1"
 
 local settings = {
   julia   = "julia --startup-file=no",
@@ -450,9 +450,20 @@ local function finish_block(extra)
   capturing = nil
   return "\\luajuliablock{" .. nblocks .. "}"
 end
+-- LuaTeX-ja は，和文文字で終わる行の末尾に改行を無効にするコメント文字
+-- （\ltjlineendcomment，既定は U+FFFFF）を付ける。コードには不要なので取り除く
+local function strip_ltj_comment(line)
+  local reg = luatexbase.registernumber("ltjlineendcomment")
+  if not reg then return line end        -- LuaTeX-ja を使っていない
+  local mark = utf8.char(tex.getcount(reg))
+  if line:sub(-#mark) == mark then return line:sub(1, -#mark - 1) end
+  return line
+end
 local function input_cb(line)
-  if not capture_enabled then return nil end
+  -- nil を返すと，後に登録された関数（LuaTeX-ja など）に nil が渡ってしまう
+  if not capture_enabled then return line end
   if capturing then
+    line = strip_ltj_comment(line)
     local rest = line:match("^%s*\\end{luajuliacode}(.*)$")
     if rest then return finish_block() .. rest end
     -- \end{luajuliacode} が無いまま文書の終わりに来た
@@ -485,7 +496,7 @@ local function input_cb(line)
     end
     return "%"
   end
-  return nil
+  return line
 end
 luatexbase.add_to_callback("process_input_buffer", input_cb, "luajulia.input")
 
